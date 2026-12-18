@@ -1,6 +1,6 @@
 import sys
 from collections import Counter
-from math import hypot
+from math import cos, hypot, radians, sin
 from pathlib import Path
 from typing import Any
 
@@ -118,9 +118,14 @@ def _estimate_thickness(pts: list[Point]) -> float:
     return min(edges)
 
 
-def _check_overlaps(closed_polys: list[LWPolyline]) -> list[dict[str, Any]]:
-    errors: list[dict[str, Any]] = []
-    indexed = [(i, _poly_pts(p)) for i, p in enumerate(closed_polys) if len(_poly_pts(p)) >= 3]
+def _extract_structures(
+    closed_polys: list[LWPolyline],
+) -> tuple[list[list[Point]], list[tuple[list[Point], float, int]]]:
+    indexed = [
+        (i, _poly_pts(p))
+        for i, p in enumerate(closed_polys)
+        if len(_poly_pts(p)) >= 3 and p.dxf.layer.upper() not in {"A-WIN", "A-DIM", "A-TEXT"}
+    ]
     rects = {i: _axis_rect(pts) for i, pts in indexed}
 
     paired_inner: set[int] = set()
@@ -161,6 +166,29 @@ def _check_overlaps(closed_polys: list[LWPolyline]) -> list[dict[str, Any]]:
         if i not in paired_outer and i not in paired_inner:
             wall_items.append((pts, _estimate_thickness(pts), i))
 
+    return room_footprints, wall_items
+
+
+def _point_strictly_inside_convex(pt: Point, poly: list[Point], margin: float = 1.0) -> bool:
+    ccw = _ensure_ccw(poly)
+    for i in range(len(ccw)):
+        a = ccw[i]
+        b = ccw[(i + 1) % len(ccw)]
+        edge_len = hypot(b[0] - a[0], b[1] - a[1])
+        if edge_len <= 1e-9:
+            return False
+        cross = (b[0] - a[0]) * (pt[1] - a[1]) - (b[1] - a[1]) * (pt[0] - a[0])
+        if cross / edge_len <= margin:
+            return False
+    return True
+
+
+def _check_overlaps(
+    room_footprints: list[list[Point]],
+    wall_items: list[tuple[list[Point], float, int]],
+) -> list[dict[str, Any]]:
+    errors: list[dict[str, Any]] = []
+
     for a_idx in range(len(room_footprints)):
         for b_idx in range(a_idx + 1, len(room_footprints)):
             overlap = _clip_convex_area(room_footprints[a_idx], room_footprints[b_idx])
@@ -190,6 +218,45 @@ def _check_overlaps(closed_polys: list[LWPolyline]) -> list[dict[str, Any]]:
                     )
                 )
 
+    return errors
+
+
+def _check_door_clearances(
+    msp: Any,
+    wall_items: list[tuple[list[Point], float, int]],
+) -> list[dict[str, Any]]:
+    errors: list[dict[str, Any]] = []
+    wall_polys = [poly for poly, _, _ in wall_items]
+    if not wall_polys:
+        return errors
+
+    for arc in msp.query("ARC"):
+        cx, cy = float(arc.dxf.center.x), float(arc.dxf.center.y)
+        r = float(arc.dxf.radius)
+        start = float(arc.dxf.start_angle)
+        end = float(arc.dxf.end_angle)
+        span = (end - start) % 360.0
+        if span <= 24.0 or r <= 0.0:
+            continue
+        collided = False
+        for step in (0.2, 0.4, 0.5, 0.6, 0.8):
+            theta = radians(start + step * span)
+            for rf in (0.5, 0.85):
+                px = cx + rf * r * cos(theta)
+                py = cy + rf * r * sin(theta)
+                if any(_point_strictly_inside_convex((px, py), w) for w in wall_polys):
+                    collided = True
+                    break
+            if collided:
+                break
+        if collided:
+            errors.append(
+                _issue(
+                    "door_swing_collision",
+                    f"Door swing on layer '{arc.dxf.layer}' collides with a wall",
+                    layer=arc.dxf.layer,
+                )
+            )
     return errors
 
 
@@ -277,7 +344,9 @@ def lint_dxf(
                 _issue("out_of_bounds", f"Drawing extents exceed max_extent ({max_extent})")
             )
 
-    errors.extend(_check_overlaps(closed_polys))
+    room_footprints, wall_items = _extract_structures(closed_polys)
+    errors.extend(_check_overlaps(room_footprints, wall_items))
+    errors.extend(_check_door_clearances(msp, wall_items))
 
     target_preview = preview_path if preview_path is not None else dxf_path.with_suffix(".png")
     target_preview.parent.mkdir(parents=True, exist_ok=True)

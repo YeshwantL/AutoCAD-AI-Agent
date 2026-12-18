@@ -86,6 +86,45 @@ class TestCriticLinter(unittest.TestCase):
         png = Path(report.preview_path)
         self.assertTrue(png.exists() and png.stat().st_size > 0)
 
+    def test_door_swing_collision_fails(self) -> None:
+        spec = DrawingSpec.model_validate(
+            {
+                "name": "door_collision",
+                "units": "mm",
+                "layers": [{"name": "A-WALL"}, {"name": "A-DOOR"}],
+                "macros": [
+                    {
+                        "kind": "room",
+                        "layer": "A-WALL",
+                        "origin": {"x": 0, "y": 0},
+                        "width": 4000,
+                        "height": 3000,
+                        "wall_thickness": 200,
+                    },
+                    {
+                        "kind": "wall",
+                        "layer": "A-WALL",
+                        "start": {"x": 2000, "y": 0},
+                        "end": {"x": 2000, "y": 3000},
+                        "thickness": 200,
+                    },
+                    {
+                        "kind": "door",
+                        "layer": "A-DOOR",
+                        "hinge": {"x": 1500, "y": 1500},
+                        "width": 900,
+                        "angle_deg": 0,
+                        "swing": "ccw",
+                    },
+                ],
+            }
+        )
+        dxf_path = Path("out/door_collision.dxf")
+        compile_spec(spec, dxf_path)
+        report = lint_dxf(dxf_path, expected_units="mm")
+        self.assertFalse(report.passed)
+        self.assertTrue(any(err["code"] == "door_swing_collision" for err in report.errors))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -10,6 +10,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import ezdxf
+from ezdxf import bbox as dxf_bbox
 from ezdxf import units as dxf_units
 from ezdxf.document import Drawing
 from ezdxf.layouts import Modelspace
@@ -97,8 +98,30 @@ def _compile_wall(msp: Modelspace, macro: WallMacro) -> None:
     msp.add_lwpolyline(pts, close=True, dxfattribs={"layer": macro.layer})
 
 
+def _add_opening_wipeout(
+    msp: Modelspace,
+    ox: float,
+    oy: float,
+    width: float,
+    depth: float,
+    angle_deg: float,
+) -> None:
+    rad = radians(angle_deg)
+    ux, uy = cos(rad), sin(rad)
+    nx, ny = -uy, ux
+    hd = depth / 2.0
+    pts = [
+        (ox + nx * hd, oy + ny * hd),
+        (ox + ux * width + nx * hd, oy + uy * width + ny * hd),
+        (ox + ux * width - nx * hd, oy + uy * width - ny * hd),
+        (ox - nx * hd, oy - ny * hd),
+    ]
+    msp.add_wipeout(pts, dxfattribs={"layer": "0"})
+
+
 def _compile_door(msp: Modelspace, macro: DoorMacro) -> None:
     hx, hy = macro.hinge.x, macro.hinge.y
+    _add_opening_wipeout(msp, hx, hy, macro.width, 220.0, macro.angle_deg)
     attrs = {"layer": macro.layer}
     if macro.swing == "ccw":
         leaf_deg = (macro.angle_deg + 90.0) % 360.0
@@ -134,6 +157,7 @@ def _compile_window(msp: Modelspace, macro: WindowMacro) -> None:
     nx, ny = -uy, ux
     hd = macro.depth / 2.0
     ox, oy = macro.origin.x, macro.origin.y
+    _add_opening_wipeout(msp, ox, oy, macro.width, macro.depth + 20.0, macro.angle_deg)
     p0 = (ox + nx * hd, oy + ny * hd)
     p1 = (ox + ux * macro.width + nx * hd, oy + uy * macro.width + ny * hd)
     p2 = (ox + ux * macro.width - nx * hd, oy + uy * macro.width - ny * hd)
@@ -179,6 +203,26 @@ MACRO_COMPILERS: dict[str, Callable[[Modelspace, Macro], None]] = {
 }
 
 
+def _add_paperspace_sheet(doc: Drawing, spec: DrawingSpec, msp: Modelspace) -> None:
+    psp = doc.layouts.get("Layout1")
+    psp.add_lwpolyline([(10, 10), (410, 10), (410, 287), (10, 287)], close=True)
+    psp.add_lwpolyline([(285, 10), (410, 10), (410, 52), (285, 52)], close=True)
+    psp.add_text(spec.name, height=5.0).set_placement((290, 38))
+    psp.add_text(f"UNITS: {spec.units.upper()}", height=3.5).set_placement((290, 27))
+    psp.add_text("AUTOCAD AGENT", height=3.0).set_placement((290, 16))
+    ext = dxf_bbox.extents(msp)
+    if ext.has_data:
+        cx = 0.5 * (float(ext.extmin.x) + float(ext.extmax.x))
+        cy = 0.5 * (float(ext.extmin.y) + float(ext.extmax.y))
+        span = max(float(ext.size.x), float(ext.size.y), 100.0) * 1.25
+        psp.add_viewport(
+            center=(210, 168),
+            size=(380, 215),
+            view_center_point=(cx, cy),
+            view_height=span,
+        )
+
+
 def compile_spec(spec: DrawingSpec, output_path: Path) -> CompileResult:
     doc = ezdxf.new("R2010", setup=True)
     doc.units = UNIT_MAP[spec.units]
@@ -188,6 +232,7 @@ def compile_spec(spec: DrawingSpec, output_path: Path) -> CompileResult:
     msp = doc.modelspace()
     for macro in spec.macros:
         MACRO_COMPILERS[macro.kind](msp, macro)
+    _add_paperspace_sheet(doc, spec, msp)
 
     auditor = doc.audit()
     errors = [str(err) for err in auditor.errors]
