@@ -1,0 +1,47 @@
+{
+  "name": "workshop_bay_01",
+  "units": "mm",
+  "assumptions": [
+    "Metric millimeters (mm) used for architectural layout",
+    "6000x4000 mm room with 200 mm exterior walls and 150 mm interior partition"
+  ],
+  "layers": [
+    { "name": "A-WALL", "color": 7, "linetype": "CONTINUOUS" },
+    { "name": "A-DOOR", "color": 3, "linetype": "CONTINUOUS" },
+    { "name": "M-FASTENER", "color": 1, "linetype": "DASHED" }
+  ],
+  "macros": [
+    {
+      "kind": "room",
+      "layer": "A-WALL",
+      "origin": { "x": 0, "y": 0 },
+      "width": 6000,
+      "height": 4000,
+      "wall_thickness": 200
+    },
+    {
+      "kind": "wall",
+      "layer": "A-WALL",
+      "start": { "x": 3000, "y": 0 },
+      "end": { "x": 3000, "y": 2500 },
+      "thickness": 150
+    },
+    {
+      "kind": "door",
+      "layer": "A-DOOR",
+      "hinge": { "x": 3000, "y": 2500 },
+      "width": 900,
+      "angle_deg": 90,
+      "swing": "cw"
+    },
+    {
+      "kind": "bolt_circle",
+      "layer": "M-FASTENER",
+      "center": { "x": 1500, "y": 2000 },
+      "pcd": 400,
+      "bolt_count": 6,
+      "hole_diameter": 24,
+      "start_angle_deg": 0
+    }
+  ]
+}

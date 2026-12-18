@@ -1,0 +1,28 @@
+{
+  "name": "flawed_overlap_layout",
+  "units": "mm",
+  "assumptions": [
+    "Intentional overlapping room fixture for critic verification"
+  ],
+  "layers": [
+    { "name": "A-WALL", "color": 7, "linetype": "CONTINUOUS" }
+  ],
+  "macros": [
+    {
+      "kind": "room",
+      "layer": "A-WALL",
+      "origin": { "x": 0, "y": 0 },
+      "width": 4000,
+      "height": 3000,
+      "wall_thickness": 200
+    },
+    {
+      "kind": "room",
+      "layer": "A-WALL",
+      "origin": { "x": 2000, "y": 0 },
+      "width": 4000,
+      "height": 3000,
+      "wall_thickness": 200
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "layers": {
+    "A-WALL": { "color": 7, "linetype": "CONTINUOUS", "lineweight": 50 },
+    "A-DOOR": { "color": 3, "linetype": "CONTINUOUS", "lineweight": 25 },
+    "A-WIN": { "color": 4, "linetype": "CONTINUOUS", "lineweight": 25 },
+    "A-DIM": { "color": 2, "linetype": "CONTINUOUS", "lineweight": 18 },
+    "A-TEXT": { "color": 7, "linetype": "CONTINUOUS", "lineweight": 18 },
+    "M-FASTENER": { "color": 1, "linetype": "DASHED", "lineweight": 25 },
+    "M-CENTER": { "color": 6, "linetype": "CENTER", "lineweight": 13 }
+  },
+  "defaults": {
+    "mm": {
+      "wall_thickness": 150.0,
+      "door_width": 900.0,
+      "door_clearance": 900.0,
+      "bolt_circle_margin": 25.0
+    },
+    "cm": {
+      "wall_thickness": 15.0,
+      "door_width": 90.0,
+      "door_clearance": 90.0,
+      "bolt_circle_margin": 2.5
+    },
+    "m": {
+      "wall_thickness": 0.15,
+      "door_width": 0.9,
+      "door_clearance": 0.9,
+      "bolt_circle_margin": 0.025
+    },
+    "in": {
+      "wall_thickness": 6.0,
+      "door_width": 36.0,
+      "door_clearance": 36.0,
+      "bolt_circle_margin": 1.0
+    }
+  }
+}
